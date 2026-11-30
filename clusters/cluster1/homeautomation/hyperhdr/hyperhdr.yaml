@@ -1,6 +1,7 @@
 # HyperHDR: ambient-light engine. The Samsung Q65FN streams captured frames to it over
 # FlatBuffers (TCP 19400); it drives WLED strips over DDP (UDP 4048, egress).
-# Image: community build of the official HyperHDR release (no official container exists).
+# Image: ccmpbll/hyperhdr = debian:trixie-slim + the official .deb from awawa-dev's GitHub release,
+# rebuilt weekly (github.com/ccmpbll/hyperhdr-docker). No official container exists.
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
@@ -38,16 +39,12 @@ spec:
         app.kubernetes.io/name: hyperhdr
     spec:
       containers:
-      - image: nocturno/hyper-hdr:21.0.0.0
+      - image: ccmpbll/hyperhdr:22.0.0.0
         imagePullPolicy: IfNotPresent
         name: hyperhdr
         env:
         - name: TZ
           value: America/Toronto
-        - name: PUID
-          value: "1000"
-        - name: PGID
-          value: "1000"
         ports:
         - containerPort: 8090
           name: http
