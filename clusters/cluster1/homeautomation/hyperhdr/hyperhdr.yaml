@@ -1,0 +1,118 @@
+# HyperHDR: ambient-light engine. The Samsung Q65FN streams captured frames to it over
+# FlatBuffers (TCP 19400); it drives WLED strips over DDP (UDP 4048, egress).
+# Image: community build of the official HyperHDR release (no official container exists).
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: hyperhdr-config-pvc
+  namespace: default
+spec:
+  storageClassName: longhorn
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  labels:
+    app.kubernetes.io/instance: hyperhdr
+    app.kubernetes.io/name: hyperhdr
+  name: hyperhdr
+  namespace: default
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/instance: hyperhdr
+      app.kubernetes.io/name: hyperhdr
+  strategy:
+    rollingUpdate: null
+    type: Recreate
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/instance: hyperhdr
+        app.kubernetes.io/name: hyperhdr
+    spec:
+      containers:
+      - image: nocturno/hyper-hdr:21.0.0.0
+        imagePullPolicy: IfNotPresent
+        name: hyperhdr
+        env:
+        - name: TZ
+          value: America/Toronto
+        - name: PUID
+          value: "1000"
+        - name: PGID
+          value: "1000"
+        ports:
+        - containerPort: 8090
+          name: http
+          protocol: TCP
+        - containerPort: 8092
+          name: https
+          protocol: TCP
+        - containerPort: 19400
+          name: flatbuffers
+          protocol: TCP
+        - containerPort: 19444
+          name: json
+          protocol: TCP
+        - containerPort: 19445
+          name: protobuf
+          protocol: TCP
+        resources:
+          requests:
+            cpu: 250m
+            memory: 256Mi
+          limits:
+            cpu: "2"
+            memory: 1Gi
+        volumeMounts:
+        - mountPath: /config
+          name: config
+      restartPolicy: Always
+      volumes:
+      - name: config
+        persistentVolumeClaim:
+          claimName: hyperhdr-config-pvc
+---
+apiVersion: v1
+kind: Service
+metadata:
+  labels:
+    app.kubernetes.io/instance: hyperhdr
+    app.kubernetes.io/name: hyperhdr
+  name: hyperhdr
+  namespace: default
+  annotations:
+    lbipam.cilium.io/ips: 10.10.10.73
+spec:
+  type: LoadBalancer
+  selector:
+    app.kubernetes.io/instance: hyperhdr
+    app.kubernetes.io/name: hyperhdr
+  ports:
+  - name: http
+    port: 8090
+    targetPort: http
+    protocol: TCP
+  - name: https
+    port: 8092
+    targetPort: https
+    protocol: TCP
+  - name: flatbuffers
+    port: 19400
+    targetPort: flatbuffers
+    protocol: TCP
+  - name: json
+    port: 19444
+    targetPort: json
+    protocol: TCP
+  - name: protobuf
+    port: 19445
+    targetPort: protobuf
+    protocol: TCP
